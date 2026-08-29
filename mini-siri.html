@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mini Siri — Voice Assistant</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --bg: #0b0f14;
+    --bg2: #0f1620;
+    --ink: #eef3f8;
+    --ink-dim: #7c8a9a;
+    --wave: #3ee6c4;
+    --wave-dim: #1c4d47;
+    --danger: #ff6b6b;
+    --panel: #10161f;
+    --line: #1c2530;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #101c22 0%, var(--bg) 55%);
+    color:var(--ink);
+    font-family: 'Segoe UI', 'Inter', -apple-system, sans-serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    padding:24px;
+  }
+
+  .device{
+    width:100%;
+    max-width:460px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:28px;
+    padding:28px 24px 24px;
+    box-shadow: 0 40px 80px -30px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+    position:relative;
+    overflow:hidden;
+  }
+
+  .eyebrow{
+    font-size:11px;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:4px;
+  }
+  .dash{width:16px;height:1px;background:var(--ink-dim);display:inline-block;}
+
+  h1{
+    font-size:22px;
+    font-weight:600;
+    margin:0 0 22px;
+    letter-spacing:-0.01em;
+  }
+  h1 span{color:var(--wave);}
+
+  /* Waveform */
+  .stage{
+    height:150px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:5px;
+    margin:8px 0 18px;
+    border:1px solid var(--line);
+    border-radius:18px;
+    background: linear-gradient(180deg, rgba(62,230,196,0.03), transparent 60%);
+    position:relative;
+  }
+  .bar{
+    width:6px;
+    height:10px;
+    border-radius:4px;
+    background:var(--wave-dim);
+    transition: background .3s ease;
+  }
+  .stage.listening .bar{
+    background:var(--wave);
+    animation: bounce 1.1s ease-in-out infinite;
+  }
+  .stage.speaking .bar{
+    background:#ffb454;
+    animation: bounce 0.6s ease-in-out infinite;
+  }
+  .bar:nth-child(1){animation-delay:0s}
+  .bar:nth-child(2){animation-delay:0.08s}
+  .bar:nth-child(3){animation-delay:0.16s}
+  .bar:nth-child(4){animation-delay:0.24s}
+  .bar:nth-child(5){animation-delay:0.32s}
+  .bar:nth-child(6){animation-delay:0.24s}
+  .bar:nth-child(7){animation-delay:0.16s}
+  .bar:nth-child(8){animation-delay:0.08s}
+  .bar:nth-child(9){animation-delay:0s}
+  @keyframes bounce{
+    0%,100%{height:10px;}
+    50%{height:64px;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .stage.listening .bar, .stage.speaking .bar{ animation:none; height:40px; }
+  }
+
+  .status{
+    text-align:center;
+    font-size:13px;
+    color:var(--ink-dim);
+    min-height:18px;
+    margin-bottom:18px;
+  }
+  .status b{color:var(--ink);font-weight:600;}
+
+  .mic-row{
+    display:flex;
+    justify-content:center;
+    margin-bottom:20px;
+  }
+  #micBtn{
+    width:76px;height:76px;
+    border-radius:50%;
+    border:1px solid var(--line);
+    background: var(--bg2);
+    color:var(--wave);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    transition: box-shadow .2s ease, transform .15s ease, border-color .2s ease;
+  }
+  #micBtn:hover{transform:translateY(-1px);}
+  #micBtn:active{transform:translateY(0);}
+  #micBtn.on{
+    border-color:var(--wave);
+    box-shadow: 0 0 0 8px rgba(62,230,196,0.08), 0 0 30px rgba(62,230,196,0.25);
+  }
+  #micBtn svg{width:28px;height:28px;}
+
+  .log{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    max-height:220px;
+    overflow-y:auto;
+    padding-right:4px;
+    margin-bottom:16px;
+  }
+  .log::-webkit-scrollbar{width:6px;}
+  .log::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px;}
+
+  .bubble{
+    padding:10px 14px;
+    border-radius:14px;
+    font-size:14px;
+    line-height:1.4;
+    max-width:88%;
+  }
+  .bubble.user{
+    align-self:flex-end;
+    background: rgba(62,230,196,0.1);
+    border:1px solid rgba(62,230,196,0.25);
+    color:var(--ink);
+  }
+  .bubble.bot{
+    align-self:flex-start;
+    background: var(--bg2);
+    border:1px solid var(--line);
+    color:var(--ink);
+  }
+
+  .commands{
+    border-top:1px solid var(--line);
+    padding-top:14px;
+  }
+  .commands .eyebrow{margin-bottom:8px;}
+  .chips{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+  }
+  .chip{
+    font-size:11.5px;
+    color:var(--ink-dim);
+    border:1px solid var(--line);
+    padding:5px 9px;
+    border-radius:999px;
+    background:var(--bg2);
+    cursor:pointer;
+  }
+  .chip:hover{color:var(--ink);border-color:#2a3947;}
+
+  .type-row{
+    display:flex;
+    gap:8px;
+    margin-top:14px;
+  }
+  .type-row input{
+    flex:1;
+    background:var(--bg2);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:10px 12px;
+    color:var(--ink);
+    font-size:13px;
+    outline:none;
+  }
+  .type-row input:focus{border-color:var(--wave);}
+  .type-row button{
+    background:var(--wave);
+    color:#04241d;
+    border:none;
+    border-radius:10px;
+    padding:0 16px;
+    font-weight:600;
+    font-size:13px;
+    cursor:pointer;
+  }
+
+  .unsupported{
+    font-size:12px;
+    color:var(--danger);
+    text-align:center;
+    margin-top:8px;
+    display:none;
+  }
+</style>
+</head>
+<body>
+
+<div class="device">
+  <div class="eyebrow"><span class="dash"></span>04 — VOICE ASSISTANT</div>
+  <h1>Mini <span>Siri</span></h1>
+
+  <div class="stage" id="stage">
+    <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+    <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+    <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+  </div>
+
+  <div class="status" id="status">Tap the mic and speak a command</div>
+
+  <div class="mic-row">
+    <button id="micBtn" title="Start listening">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+        <line x1="12" y1="19" x2="12" y2="23"></line>
+        <line x1="8" y1="23" x2="16" y2="23"></line>
+      </svg>
+    </button>
+  </div>
+
+  <div class="log" id="log"></div>
+
+  <div class="type-row">
+    <input id="typeInput" type="text" placeholder="…or type a command and press Enter" />
+    <button id="sendBtn">Send</button>
+  </div>
+
+  <div class="commands">
+    <div class="eyebrow">TRY SAYING</div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="unsupported" id="unsupported">
+    Speech recognition isn't supported in this browser. Try Chrome or Edge — typed commands still work below.
+  </div>
+</div>
+
+<script>
+(function(){
+  const stage = document.getElementById('stage');
+  const status = document.getElementById('status');
+  const micBtn = document.getElementById('micBtn');
+  const log = document.getElementById('log');
+  const typeInput = document.getElementById('typeInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const chipsEl = document.getElementById('chips');
+  const unsupported = document.getElementById('unsupported');
+
+  const sampleCommands = [
+    "what time is it",
+    "what's today's date",
+    "tell me a joke",
+    "flip a coin",
+    "roll a dice",
+    "calculate 12 times 8",
+    "open youtube",
+    "open gmail",
+    "search wikipedia for octopus",
+    "set a timer for 1 minute"
+  ];
+  sampleCommands.forEach(c=>{
+    const chip = document.createElement('div');
+    chip.className='chip';
+    chip.textContent = c;
+    chip.onclick = ()=> runCommand(c);
+    chipsEl.appendChild(chip);
+  });
+
+  function addBubble(text, who){
+    const b = document.createElement('div');
+    b.className = 'bubble ' + who;
+    b.textContent = text;
+    log.appendChild(b);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function speak(text){
+    stage.classList.remove('listening');
+    stage.classList.add('speaking');
+    status.innerHTML = 'Speaking…';
+    if ('speechSynthesis' in window){
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 1;
+      utter.onend = ()=>{
+        stage.classList.remove('speaking');
+        status.innerHTML = 'Tap the mic and speak a command';
+      };
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utter);
+    } else {
+      setTimeout(()=>{
+        stage.classList.remove('speaking');
+        status.innerHTML = 'Tap the mic and speak a command';
+      }, 1200);
+    }
+  }
+
+  // ---- Command engine: "basic automation" layer ----
+  function runCommand(raw){
+    const text = raw.trim();
+    if(!text) return;
+    addBubble(text, 'user');
+    const reply = interpret(text.toLowerCase());
+    addBubble(reply, 'bot');
+    speak(reply);
+  }
+
+  let timerCount = 0;
+
+  function interpret(cmd){
+    // Time / date
+    if (/\btime\b/.test(cmd)){
+      const now = new Date();
+      return `It's ${now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}.`;
+    }
+    if (/\bdate\b|today/.test(cmd)){
+      const now = new Date();
+      return `Today is ${now.toLocaleDateString([], {weekday:'long', year:'numeric', month:'long', day:'numeric'})}.`;
+    }
+
+    // Greetings
+    if (/^(hi|hello|hey)\b/.test(cmd)){
+      return "Hey there! What can I do for you?";
+    }
+    if (/how are you/.test(cmd)){
+      return "Running smoothly, thanks for asking!";
+    }
+
+    // Joke
+    if (/joke/.test(cmd)){
+      const jokes = [
+        "I told my computer I needed a break, and it said no problem — it froze immediately.",
+        "Why do programmers prefer dark mode? Because light attracts bugs.",
+        "I'd tell you a UDP joke, but you might not get it.",
+        "Why was the JavaScript developer sad? Because they didn't know how to null their feelings."
+      ];
+      return jokes[Math.floor(Math.random()*jokes.length)];
+    }
+
+    // Coin / dice
+    if (/coin/.test(cmd)){
+      return Math.random() < 0.5 ? "Heads." : "Tails.";
+    }
+    if (/dice|die\b/.test(cmd)){
+      return `You rolled a ${1 + Math.floor(Math.random()*6)}.`;
+    }
+
+    // Timer (basic automation demo)
+    if (/timer/.test(cmd)){
+      const match = cmd.match(/(\d+)\s*(second|minute|min|hour)/);
+      let seconds = 60;
+      let label = "1 minute";
+      if (match){
+        const n = parseInt(match[1], 10);
+        const unit = match[2];
+        if (unit.startsWith('sec')) { seconds = n; label = `${n} second${n>1?'s':''}`; }
+        else if (unit.startsWith('min')) { seconds = n*60; label = `${n} minute${n>1?'s':''}`; }
+        else if (unit.startsWith('hour')) { seconds = n*3600; label = `${n} hour${n>1?'s':''}`; }
+      }
+      timerCount++;
+      const id = timerCount;
+      setTimeout(()=>{
+        addBubble(`⏰ Timer #${id} for ${label} is up!`, 'bot');
+        speak(`Your ${label} timer is up.`);
+      }, seconds*1000);
+      return `Timer set for ${label}.`;
+    }
+
+    // Calculator
+    if (/calculate|what('| i)?s\s.*[\d]/.test(cmd) || /[\d]\s*(plus|minus|times|divided|\+|\-|\*|\/)\s*[\d]/.test(cmd)){
+      const result = calcFromWords(cmd);
+      if (result !== null) return `That equals ${result}.`;
+    }
+
+    // Open system apps / websites — the "bonus" integration
+    const siteMap = {
+      "youtube": "https://youtube.com",
+      "google": "https://google.com",
+      "gmail": "https://mail.google.com",
+      "maps": "https://maps.google.com",
+      "wikipedia": "https://wikipedia.org",
+      "spotify": "https://open.spotify.com",
+      "github": "https://github.com",
+      "amazon": "https://amazon.com"
+    };
+    const openMatch = cmd.match(/open\s+([a-z]+)/);
+    if (openMatch && siteMap[openMatch[1]]){
+      window.open(siteMap[openMatch[1]], '_blank');
+      return `Opening ${openMatch[1]}.`;
+    }
+
+    const searchMatch = cmd.match(/search (?:wikipedia|the web|google) for (.+)/) || cmd.match(/search for (.+)/);
+    if (searchMatch){
+      const q = encodeURIComponent(searchMatch[1]);
+      window.open(`https://www.google.com/search?q=${q}`, '_blank');
+      return `Searching for "${searchMatch[1]}".`;
+    }
+
+    // Fallback
+    return "I didn't catch a command I know yet — try one of the suggestions below.";
+  }
+
+  function calcFromWords(cmd){
+    let s = cmd
+      .replace(/what('| i)?s/g,'')
+      .replace(/calculate/g,'')
+      .replace(/plus/g,'+')
+      .replace(/minus/g,'-')
+      .replace(/times/g,'*')
+      .replace(/multiplied by/g,'*')
+      .replace(/divided by/g,'/')
+      .replace(/[^0-9+\-*/.() ]/g,' ')
+      .trim();
+    if (!/[0-9]/.test(s) || !/[+\-*/]/.test(s)) return null;
+    try{
+      // eslint-disable-next-line no-new-func
+      const val = Function(`"use strict"; return (${s})`)();
+      if (typeof val === 'number' && isFinite(val)) return Math.round(val*1000)/1000;
+    }catch(e){ return null; }
+    return null;
+  }
+
+  // ---- Speech recognition (speech-to-text) ----
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognizing = false;
+  let recognition = null;
+
+  if (SR){
+    recognition = new SR();
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = ()=>{
+      recognizing = true;
+      micBtn.classList.add('on');
+      stage.classList.add('listening');
+      status.innerHTML = 'Listening…';
+    };
+    recognition.onend = ()=>{
+      recognizing = false;
+      micBtn.classList.remove('on');
+      stage.classList.remove('listening');
+      if (status.innerHTML === 'Listening…'){
+        status.innerHTML = 'Tap the mic and speak a command';
+      }
+    };
+    recognition.onerror = (e)=>{
+      status.innerHTML = 'Mic error — try again';
+    };
+    recognition.onresult = (e)=>{
+      const transcript = e.results[0][0].transcript;
+      runCommand(transcript);
+    };
+
+    micBtn.addEventListener('click', ()=>{
+      if (recognizing){
+        recognition.stop();
+      } else {
+        window.speechSynthesis && window.speechSynthesis.cancel();
+        recognition.start();
+      }
+    });
+  } else {
+    unsupported.style.display = 'block';
+    micBtn.disabled = true;
+    micBtn.style.opacity = 0.4;
+    micBtn.style.cursor = 'not-allowed';
+  }
+
+  sendBtn.addEventListener('click', ()=>{
+    runCommand(typeInput.value);
+    typeInput.value = '';
+  });
+  typeInput.addEventListener('keydown', (e)=>{
+    if (e.key === 'Enter'){
+      runCommand(typeInput.value);
+      typeInput.value = '';
+    }
+  });
+
+  addBubble("Hi! I'm Mini Siri. Tap the mic or type a command to get started.", 'bot');
+})();
+</script>
+</body>
+</html>
